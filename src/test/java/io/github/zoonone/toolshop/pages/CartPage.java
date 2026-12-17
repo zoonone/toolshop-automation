@@ -35,9 +35,14 @@ public class CartPage extends BasePage {
 
     /** 상품명이 정확히 name인 행 ("Pliers"가 "Combination Pliers"에 걸리지 않게 앞에서부터 비교) */
     public Locator row(String name) {
-        Pattern exact = Pattern.compile("^[\\s\\u00a0]*" + Pattern.quote(name) + "([\\s\\u00a0]|$)");
+        // 정규식은 브라우저(JavaScript)에서 평가되므로 Java 전용 Pattern.quote(\\Q…\\E) 대신 직접 이스케이프한다.
+        Pattern exact = Pattern.compile("^[\\s\\u00a0]*" + escapeForJs(name) + "([\\s\\u00a0]|$)");
         return rows().filter(new Locator.FilterOptions().setHas(
                 byTest("product-title").filter(new Locator.FilterOptions().setHasText(exact))));
+    }
+
+    private static String escapeForJs(String text) {
+        return text.replaceAll("[\\\\^$.|?*+()\\[\\]{}]", "\\\\$0");
     }
 
     public List<Row> readRows() {

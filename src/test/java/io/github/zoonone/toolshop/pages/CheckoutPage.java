@@ -4,6 +4,9 @@ import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.SelectOption;
 
+import io.github.zoonone.toolshop.support.Wait;
+
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -16,8 +19,16 @@ public class CheckoutPage extends BasePage {
     public static final String EXPIRY_IN_PAST = "Expiration date must be in the future.";
     private static final Pattern INVOICE_NUMBER = Pattern.compile("INV-\\d+");
 
+    /** 우편번호 조회(v5) 응답 수. 주소가 자동으로 다시 채워지는 시점을 알기 위해 센다. */
+    private final AtomicInteger postcodeLookups = new AtomicInteger();
+
     public CheckoutPage(Page page) {
         super(page);
+        page.onResponse(response -> {
+            if (response.url().contains("/postcode-lookup")) {
+                postcodeLookups.incrementAndGet();
+            }
+        });
     }
 
     // ── 2단계: 로그인 확인 ─────────────────────────────
@@ -42,13 +53,20 @@ public class CheckoutPage extends BasePage {
     /**
      * 로그인 사용자의 주소가 미리 채워질 때까지 기다린다.
      * v5는 번지(house number)도 필수라(명세 확인 질문 Q3) 비어 있으면 채운다.
+     * 또 v5는 주소가 채워지고 0.3초 뒤 우편번호 조회 결과로 거리·도시·주를 다시 채우므로(Q5),
+     * 그 조회가 끝난 뒤에 다음 동작을 해야 입력이 덮어써지지 않는다.
      */
     public void waitForPrefilledAddress() {
         expect(cityField()).not().hasValue("");
         Locator houseNumber = byTest("house_number");
-        if (houseNumber.count() > 0 && houseNumber.inputValue().isBlank()) {
+        if (houseNumber.count() == 0) {
+            return; // 우편번호 자동 조회가 없는 버전
+        }
+        if (houseNumber.inputValue().isBlank()) {
             houseNumber.fill("12");
         }
+        Wait.until("우편번호 조회 결과가 주소에 반영됨",
+                () -> postcodeLookups.get() > 0 && byTest("postcode-lookup-loading").count() == 0);
     }
 
     public void clearCity() {
