@@ -53,19 +53,15 @@ public class ProductDetailPage extends BasePage {
         return byTest("out-of-stock");
     }
 
-    /** 담기 버튼을 누르고 성공 알림이 뜨는지 확인한다. */
-    public void addToCart() {
-        addToCartButton().click();
-        expect(toast(ADDED_TO_CART)).isVisible();
-    }
-
-    /** 수량을 quantity로 맞춰 담는다 (+ 버튼만 사용, 기본값 1에서 시작). */
+    /**
+     * 준비 단계용: 수량을 입력란에 직접 적고(Detail AC7) 담기 버튼을 누른다.
+     * +/− 버튼과 성공 알림은 각각 UI-04, UI-05에서 검증하므로, 여기서는 다른 경로를 써서
+     * 그 기능의 결함이 장바구니·결제 케이스의 준비 단계까지 막지 않게 한다.
+     * 담겼는지는 호출한 쪽에서 장바구니 배지 수량으로 확인한다.
+     */
     public void addToCart(int quantity) {
-        expect(quantityInput()).hasValue("1");
-        for (int next = 2; next <= quantity; next++) {
-            increase();
-            expect(quantityInput()).hasValue(String.valueOf(next));
-        }
-        addToCart();
+        quantityInput().fill(String.valueOf(quantity));
+        expect(quantityInput()).hasValue(String.valueOf(quantity));
+        addToCartButton().click();
     }
 }

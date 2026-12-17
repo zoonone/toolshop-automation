@@ -20,7 +20,7 @@ public final class Shopping {
 
     /**
      * 목록 1페이지의 담을 수 있는 상품을 앞에서부터 하나씩 열어 주어진 수량만큼 담는다.
-     * 담을 때마다 장바구니 배지가 누적 수량과 같아질 때까지 기다린다.
+     * 담을 때마다 장바구니 배지가 누적 수량과 같아질 때까지 기다린다(담김 여부를 알림 문구가 아니라 결과로 확인).
      */
     public static List<Added> addPlainProducts(Page page, int... quantities) {
         List<Added> added = new ArrayList<>();
