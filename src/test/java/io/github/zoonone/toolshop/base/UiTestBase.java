@@ -72,11 +72,27 @@ public abstract class UiTestBase {
     /** TraceOnFailure가 테스트 직후(@AfterEach 전에) 호출한다. */
     void finishTrace(boolean failed, String testName) {
         if (failed) {
+            printDiagnostics(testName);
             Path path = Paths.get("target", "traces", BROWSER, testName.replaceAll("[^A-Za-z0-9._-]", "_") + ".zip");
             context.tracing().stop(new Tracing.StopOptions().setPath(path));
         } else {
             context.tracing().stop();
         }
+    }
+
+    /** 실패 시점의 화면 상태를 콘솔에 남긴다 (trace를 열 수 없는 환경에서도 원인을 가늠하기 위해). */
+    private void printDiagnostics(String testName) {
+        try {
+            String body = page.locator("body").innerText(new com.microsoft.playwright.Locator.InnerTextOptions().setTimeout(2_000));
+            System.out.printf("[진단] %s | url=%s | title=%s%n[진단] 화면 텍스트: %s%n",
+                    testName, page.url(), page.title(), abbreviate(body.replaceAll("\\s+", " "), 400));
+        } catch (RuntimeException e) {
+            System.out.printf("[진단] %s | url=%s | 화면을 읽지 못함: %s%n", testName, page.url(), e.getMessage());
+        }
+    }
+
+    private static String abbreviate(String s, int max) {
+        return s.length() <= max ? s : s.substring(0, max) + "…";
     }
 
     @AfterEach

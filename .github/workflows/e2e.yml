@@ -25,6 +25,8 @@ jobs:
           cache: maven
       - name: Install browser
         run: mvn -B -q test-compile exec:java -Dexec.args="install --with-deps ${{ matrix.browser }}"
+      - name: Wait for target
+        run: bash .github/scripts/wait-for-target.sh https://api.practicesoftwaretesting.com
       - name: Test (UI + API + hybrid)
         run: mvn -B test -Dtarget=v5 -Dbrowser=${{ matrix.browser }}
       - name: Summary
@@ -42,6 +44,9 @@ jobs:
   bug-hunt:
     # 버그 버전은 '실패해야 정상'인 평가용 실행이라 파이프라인 성공 여부와 분리한다.
     name: with-bugs · ${{ matrix.browser }}
+    # 정상 버전 실행이 끝난 뒤에 시작해 공용 서버에 동시에 몰리는 부하를 줄인다
+    needs: stable
+    if: always()
     runs-on: ubuntu-latest
     continue-on-error: true
     strategy:
@@ -57,6 +62,8 @@ jobs:
           cache: maven
       - name: Install browser
         run: mvn -B -q test-compile exec:java -Dexec.args="install --with-deps ${{ matrix.browser }}"
+      - name: Wait for target
+        run: bash .github/scripts/wait-for-target.sh https://api-with-bugs.practicesoftwaretesting.com
       - name: Test (UI only)
         run: mvn -B test -Dtarget=with-bugs -Dgroups=ui -Dbrowser=${{ matrix.browser }}
       - name: Summary
