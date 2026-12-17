@@ -29,7 +29,13 @@ jobs:
       - name: Start Toolshop (sprint5)
         run: bash .github/scripts/start-toolshop.sh sprint5
       - name: Install browser
-        run: mvn -B -q test-compile exec:java -Dexec.args="install --with-deps ${{ matrix.browser }}"
+        # Maven 저장소 일시 오류로 의존성 해석이 실패한 적이 있어 설치 단계만 3회까지 재시도한다 (테스트는 재시도하지 않음)
+        run: |
+          for i in 1 2 3; do
+            mvn -B -q test-compile exec:java -Dexec.args="install --with-deps ${{ matrix.browser }}" && exit 0
+            echo "의존성·브라우저 설치 실패(${i}회차) → 15초 후 재시도"; sleep 15
+          done
+          exit 1
       - name: Test (UI + API + hybrid)
         run: mvn -B test -Dtarget=local -Dbrowser=${{ matrix.browser }}
       - name: Summary
@@ -63,7 +69,13 @@ jobs:
       - name: Start Toolshop (sprint5-with-bugs)
         run: bash .github/scripts/start-toolshop.sh sprint5-with-bugs
       - name: Install browser
-        run: mvn -B -q test-compile exec:java -Dexec.args="install --with-deps ${{ matrix.browser }}"
+        # Maven 저장소 일시 오류로 의존성 해석이 실패한 적이 있어 설치 단계만 3회까지 재시도한다 (테스트는 재시도하지 않음)
+        run: |
+          for i in 1 2 3; do
+            mvn -B -q test-compile exec:java -Dexec.args="install --with-deps ${{ matrix.browser }}" && exit 0
+            echo "의존성·브라우저 설치 실패(${i}회차) → 15초 후 재시도"; sleep 15
+          done
+          exit 1
       - name: Test (UI only)
         run: mvn -B test -Dtarget=local-with-bugs -Dgroups=ui -Dbrowser=${{ matrix.browser }}
       - name: Summary
