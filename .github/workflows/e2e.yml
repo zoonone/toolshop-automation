@@ -1,12 +1,15 @@
 name: e2e
 
+# 공개 사이트는 봇 차단(Cloudflare) 때문에 CI 러너에서 화면이 열리지 않고, 매시간 데이터가 초기화된다.
+# 그래서 잡마다 공식 Docker 이미지로 Toolshop을 새로 띄워 격리된 환경에서 테스트한다.
+
 on:
   push:
     branches: [ main ]
   pull_request:
   workflow_dispatch:
   schedule:
-    - cron: "0 0 * * 1"   # 매주 월요일 09:00 KST (공용 서버라 하루 1회 이하로 제한)
+    - cron: "17 0 * * 1"   # 매주 월요일 09:17 KST
 
 jobs:
   stable:
@@ -23,12 +26,12 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
+      - name: Start Toolshop (sprint5)
+        run: bash .github/scripts/start-toolshop.sh sprint5
       - name: Install browser
         run: mvn -B -q test-compile exec:java -Dexec.args="install --with-deps ${{ matrix.browser }}"
-      - name: Wait for target
-        run: bash .github/scripts/wait-for-target.sh https://api.practicesoftwaretesting.com
       - name: Test (UI + API + hybrid)
-        run: mvn -B test -Dtarget=v5 -Dbrowser=${{ matrix.browser }}
+        run: mvn -B test -Dtarget=local -Dbrowser=${{ matrix.browser }}
       - name: Summary
         if: always()
         run: python3 .github/scripts/summary.py "v5 · ${{ matrix.browser }}" >> "$GITHUB_STEP_SUMMARY"
@@ -44,9 +47,6 @@ jobs:
   bug-hunt:
     # 버그 버전은 '실패해야 정상'인 평가용 실행이라 파이프라인 성공 여부와 분리한다.
     name: with-bugs · ${{ matrix.browser }}
-    # 정상 버전 실행이 끝난 뒤에 시작해 공용 서버에 동시에 몰리는 부하를 줄인다
-    needs: stable
-    if: always()
     runs-on: ubuntu-latest
     continue-on-error: true
     strategy:
@@ -60,12 +60,12 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
+      - name: Start Toolshop (sprint5-with-bugs)
+        run: bash .github/scripts/start-toolshop.sh sprint5-with-bugs
       - name: Install browser
         run: mvn -B -q test-compile exec:java -Dexec.args="install --with-deps ${{ matrix.browser }}"
-      - name: Wait for target
-        run: bash .github/scripts/wait-for-target.sh https://api-with-bugs.practicesoftwaretesting.com
       - name: Test (UI only)
-        run: mvn -B test -Dtarget=with-bugs -Dgroups=ui -Dbrowser=${{ matrix.browser }}
+        run: mvn -B test -Dtarget=local-with-bugs -Dgroups=ui -Dbrowser=${{ matrix.browser }}
       - name: Summary
         if: always()
         run: python3 .github/scripts/summary.py "with-bugs · ${{ matrix.browser }}" >> "$GITHUB_STEP_SUMMARY"

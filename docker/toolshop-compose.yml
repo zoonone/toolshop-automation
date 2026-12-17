@@ -1,0 +1,46 @@
+# Toolshop을 CI 안에서 띄우는 Compose 설정.
+# 공개 사이트는 봇 차단(Cloudflare) 때문에 CI 러너에서 화면 접근이 막혀, 공식 Docker 이미지로 격리 환경을 만든다.
+# 이미지는 Testsmith가 Docker Hub에 공개한 것을 그대로 쓴다(비상업·내부 실행 용도, 소스는 이 저장소에 포함하지 않음).
+# 사용: SPRINT=sprint5 | sprint5-with-bugs
+name: toolshop
+services:
+  laravel-api:
+    image: testsmith/practice-software-testing-${SPRINT:-sprint5}-api
+    environment:
+      - PHP_OPCACHE_VALIDATE_TIMESTAMPS=1
+      - DB_PORT=3306
+      - DB_HOST=mariadb
+      - host=localhost
+      - DISABLE_LOGGING=true
+    volumes:
+      - laravel-app-code:/var/www
+    depends_on:
+      - mariadb
+
+  angular-ui:
+    image: testsmith/practice-software-testing-${SPRINT:-sprint5}-ui
+    ports:
+      - "4200:4200"
+    command: bash -c "ng serve --host 0.0.0.0 --port 4200"
+
+  web:
+    image: testsmith/practice-software-testing-web
+    ports:
+      - "8091:80"
+    depends_on:
+      - laravel-api
+
+  mariadb:
+    image: yobasystems/alpine-mariadb:10.6.11
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_USER: user
+      MYSQL_PASSWORD: root
+      MYSQL_DATABASE: toolshop
+
+  # 회원가입·주문 시 보내는 메일을 받아 주는 가짜 SMTP 서버 (없으면 메일 발송 단계에서 오류)
+  mailcatcher:
+    image: dockage/mailcatcher:0.9.0
+
+volumes:
+  laravel-app-code:

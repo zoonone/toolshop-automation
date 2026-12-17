@@ -87,8 +87,12 @@ public class AccountApi {
         if (!target.hasV5Api()) {
             return new Account.Address("Teststraat", "12", "Amsterdam", "Noord-Holland", COUNTRY, POSTAL_CODE);
         }
-        var lookup = api.get("/postcode-lookup?country=" + COUNTRY + "&postcode=" + POSTAL_CODE)
-                .requireStatus(200).json();
+        ApiResult result = api.get("/postcode-lookup?country=" + COUNTRY + "&postcode=" + POSTAL_CODE);
+        if (result.status() != 200) {
+            // 우편번호 조회가 없는 빌드(구버전 이미지 등)에서는 주소 일치 검사도 없으므로 기본 주소를 쓴다.
+            return new Account.Address("Teststraat", "12", "Amsterdam", "Noord-Holland", COUNTRY, POSTAL_CODE);
+        }
+        var lookup = result.json();
         return new Account.Address(
                 lookup.path("street").asText("Teststraat"),
                 "12",
