@@ -19,6 +19,17 @@
 - **크로스브라우저**: Chromium·Firefox·WebKit(Safari 엔진)을 CI 매트릭스로 실행합니다.
 - **명세 확인 질문 6건**: 명세 문서와 구현이 다른 곳을 결함과 분리해 정리했습니다(설계서 8장).
 
+## 결과 (2026.12.17, 같은 커밋 3회 반복)
+
+| 대상 | 실행 | 결과 |
+|---|---|---|
+| 정상 버전 · Chromium/Firefox/WebKit | 30회 × 3브라우저 × 3회 = 270회 | 전부 통과, 거짓 실패 0 |
+| 버그 버전 · UI 13개 | 13회 × 3브라우저 × 3회 = 117회 | 9개 케이스 실패 → 실제 결함 6 · 버전 차이 3 |
+
+- 케이스가 직접 단언하는 동작에 심어진 알려진 결함 5개 중 4개 탐지 (정렬 반대, +/− 버튼, 합계 $0.00, 삭제 안 됨)
+- 안정화 중 환경 문제 4건(공개 사이트 봇 차단 → CI 격리 환경 등)과 테스트 코드 결함 6건(WebKit에서만 재현된 입력 경합 등)을 찾아 고침
+- 자세한 내용: [docs/results.md](docs/results.md)
+
 ## 실행
 
 ```bash
@@ -40,6 +51,13 @@
 # 버그 버전 (UI 스위트만)
 ./mvnw test -Dtarget=with-bugs -Dgroups=ui
 
+# Docker로 직접 띄운 환경 (CI와 동일, Docker 필요)
+bash .github/scripts/start-toolshop.sh sprint5            # 정상 버전 기동 + 초기 데이터
+./mvnw test -Dtarget=local
+docker compose -f docker/toolshop-compose.yml down -v     # 정리 후 버그 버전으로 교체 가능
+bash .github/scripts/start-toolshop.sh sprint5-with-bugs
+./mvnw test -Dtarget=local-with-bugs -Dgroups=ui
+
 # 명세 확인 질문으로 보관한 테스트
 ./mvnw test -Dgroups=spec-question -DexcludedGroups=
 ```
@@ -53,13 +71,20 @@ src/test/java/io/github/zoonone/toolshop
 ├── config/   Target            대상 버전 설정 (라우팅 방식, API 계약)
 ├── client/   *Api, 모델         API 클라이언트 (회원·상품·장바구니·송장)
 ├── pages/    *Page, Shopping   페이지 객체 (data-test 셀렉터만 사용)
-├── base/     UiTestBase …      브라우저 수명 주기, 실패 시 trace 저장
+├── base/     UiTestBase …      브라우저 수명 주기, 실패 시 trace·화면 진단 저장
 ├── support/  Money, Wait …     금액(BigDecimal) 비교, 재시도 단언
 └── tests/    ui · api · hybrid
 ```
+
+## 실행 환경
+
+CI(GitHub Actions)는 공개 사이트 대신 **잡마다 공식 Docker 이미지로 Toolshop을 새로 띄워** 테스트합니다.
+공개 사이트는 봇 차단(Cloudflare) 때문에 CI 러너에서 화면이 열리지 않고, 매시간 데이터가 초기화되기 때문입니다.
+Toolshop은 [Testsmith](https://github.com/testsmith-io/practice-software-testing)의 저작물이며, 이 저장소에는 테스트 코드만 있고 앱 소스는 포함하지 않습니다.
 
 ## 설계 원칙 (요약)
 
 - 공용 DB라 테스트마다 새 계정·새 장바구니를 만들고, 기대값(상품명·가격)은 실행 시점에 조회합니다.
 - 버전별 차이(라우팅 `/checkout` ↔ `/#/checkout`, 필드명)는 `Target`과 페이지 객체 한 곳에서 흡수합니다.
-- 공용 서버 부하를 고려해 잡 안에서는 순차 실행하고, 병렬은 브라우저별 CI 잡으로 나눕니다.
+- 준비 단계는 검증 대상과 다른 경로로 수행해(수량은 입력란, 담김은 배지로 확인) 결함 하나가 여러 케이스를 막지 않게 합니다.
+- 잡 안에서는 순차 실행하고, 병렬은 브라우저별 CI 잡으로 나눕니다.
