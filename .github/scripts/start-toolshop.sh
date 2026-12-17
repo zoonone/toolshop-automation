@@ -15,12 +15,14 @@ for attempt in $(seq 1 24); do
   sleep 5
 done
 
-echo "화면(ng serve)과 API 응답 대기"
+echo "API·화면(ng serve) 응답 대기"
+api=no; ui=no
 for attempt in $(seq 1 60); do
-  if curl -fsS -m 5 http://localhost:8091/status > /dev/null && curl -fsS -m 5 http://localhost:4200 > /dev/null; then
-    echo "Toolshop(${SPRINT}) 준비 완료"; exit 0
-  fi
+  [ "$api" = no ] && curl -fsS -m 5 -o /dev/null http://localhost:8091/status && { api=yes; echo "API 응답 확인"; }
+  [ "$ui" = no ] && curl -fsS -m 5 -o /dev/null http://localhost:4200 && { ui=yes; echo "화면 응답 확인"; }
+  if [ "$api" = yes ] && [ "$ui" = yes ]; then echo "Toolshop(${SPRINT}) 준비 완료"; exit 0; fi
   sleep 5
 done
+echo "준비 실패: API=${api}, 화면=${ui}"
 $COMPOSE ps; $COMPOSE logs --tail 50 angular-ui web laravel-api
 exit 1
