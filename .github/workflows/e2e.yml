@@ -1,0 +1,72 @@
+name: e2e
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 0 * * 1"   # 매주 월요일 09:00 KST (공용 서버라 하루 1회 이하로 제한)
+
+jobs:
+  stable:
+    name: v5 · ${{ matrix.browser }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [ chromium, firefox, webkit ]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Install browser
+        run: mvn -B -q test-compile exec:java -Dexec.args="install --with-deps ${{ matrix.browser }}"
+      - name: Test (UI + API + hybrid)
+        run: mvn -B test -Dtarget=v5 -Dbrowser=${{ matrix.browser }}
+      - name: Summary
+        if: always()
+        run: python3 .github/scripts/summary.py "v5 · ${{ matrix.browser }}" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: v5-${{ matrix.browser }}
+          path: |
+            target/surefire-reports/
+            target/traces/
+          if-no-files-found: ignore
+
+  bug-hunt:
+    # 버그 버전은 '실패해야 정상'인 평가용 실행이라 파이프라인 성공 여부와 분리한다.
+    name: with-bugs · ${{ matrix.browser }}
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [ chromium, firefox, webkit ]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Install browser
+        run: mvn -B -q test-compile exec:java -Dexec.args="install --with-deps ${{ matrix.browser }}"
+      - name: Test (UI only)
+        run: mvn -B test -Dtarget=with-bugs -Dgroups=ui -Dbrowser=${{ matrix.browser }}
+      - name: Summary
+        if: always()
+        run: python3 .github/scripts/summary.py "with-bugs · ${{ matrix.browser }}" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: with-bugs-${{ matrix.browser }}
+          path: |
+            target/surefire-reports/
+            target/traces/
+          if-no-files-found: ignore
