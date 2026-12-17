@@ -6,7 +6,6 @@ import com.microsoft.playwright.options.SelectOption;
 
 import io.github.zoonone.toolshop.support.Wait;
 
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -19,16 +18,8 @@ public class CheckoutPage extends BasePage {
     public static final String EXPIRY_IN_PAST = "Expiration date must be in the future.";
     private static final Pattern INVOICE_NUMBER = Pattern.compile("INV-\\d+");
 
-    /** 우편번호 조회(v5) 응답 수. 주소가 자동으로 다시 채워지는 시점을 알기 위해 센다. */
-    private final AtomicInteger postcodeLookups = new AtomicInteger();
-
     public CheckoutPage(Page page) {
         super(page);
-        page.onResponse(response -> {
-            if (response.url().contains("/postcode-lookup")) {
-                postcodeLookups.incrementAndGet();
-            }
-        });
     }
 
     // ── 2단계: 로그인 확인 ─────────────────────────────
@@ -65,8 +56,24 @@ public class CheckoutPage extends BasePage {
         if (houseNumber.inputValue().isBlank()) {
             houseNumber.fill("12");
         }
-        Wait.until("우편번호 조회 결과가 주소에 반영됨",
-                () -> postcodeLookups.get() > 0 && byTest("postcode-lookup-loading").count() == 0);
+        // 조회는 결제 화면이 열릴 때 이미 시작됐을 수 있어 응답을 기다리는 대신,
+        // 주소 값이 1.5초 동안 바뀌지 않고 '조회 중' 표시가 없을 때까지 기다린다.
+        String[] last = {addressSnapshot()};
+        long[] stableSince = {System.nanoTime()};
+        Wait.until("우편번호 조회 후 주소 값이 안정됨", () -> {
+            String now = addressSnapshot();
+            if (!now.equals(last[0])) {
+                last[0] = now;
+                stableSince[0] = System.nanoTime();
+                return false;
+            }
+            return byTest("postcode-lookup-loading").count() == 0
+                    && System.nanoTime() - stableSince[0] > 1_500_000_000L;
+        });
+    }
+
+    private String addressSnapshot() {
+        return byAnyTest("street", "address").inputValue() + "|" + cityField().inputValue() + "|" + byTest("state").inputValue();
     }
 
     public void clearCity() {
