@@ -19,7 +19,7 @@ public final class Shopping {
     }
 
     /**
-     * 목록 1페이지의 일반 상품(품절·친환경 제외)을 앞에서부터 하나씩 열어 주어진 수량만큼 담는다.
+     * 목록 1페이지의 담을 수 있는 상품을 앞에서부터 하나씩 열어 주어진 수량만큼 담는다.
      * 담을 때마다 장바구니 배지가 누적 수량과 같아질 때까지 기다린다.
      */
     public static List<Added> addPlainProducts(Page page, int... quantities) {
@@ -27,7 +27,7 @@ public final class Shopping {
         int cumulative = 0;
         for (int i = 0; i < quantities.length; i++) {
             ProductListPage list = new ProductListPage(page).open();
-            ProductDetailPage product = list.openProduct(list.plainCards().nth(i));
+            ProductDetailPage product = list.openProduct(list.purchasableCards().nth(i));
             String name = product.productName();
             BigDecimal price = product.unitPrice();
             product.addToCart(quantities[i]);

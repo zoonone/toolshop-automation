@@ -41,7 +41,12 @@ class CartTest extends UiTestBase {
                     .isEqualByComparingTo(expectedLine);
             expectedTotal = expectedTotal.add(expectedLine);
         }
-        softly.assertThat(cart.total()).as("총액 = 행 합계의 합").isEqualByComparingTo(expectedTotal);
+        // 친환경 할인(명세 확인 질문 Q6)이 표시되면 소계의 5%여야 하고, 총액은 그만큼 줄어든다.
+        BigDecimal sum = expectedTotal;
+        BigDecimal eco = cart.ecoDiscount().orElse(BigDecimal.ZERO);
+        cart.ecoDiscount().ifPresent(shown -> softly.assertThat(shown).as("친환경 할인 = 소계의 5%")
+                .isEqualByComparingTo(Money.percentOf(sum, 5)));
+        softly.assertThat(cart.total()).as("총액 = 행 합계의 합 − 표시된 친환경 할인").isEqualByComparingTo(sum.subtract(eco));
         softly.assertAll();
     }
 
@@ -61,7 +66,8 @@ class CartTest extends UiTestBase {
         BigDecimal expectedTotal = expectedLine.add(unchanged.unitPrice());
         eventually(() -> {
             assertThat(cart.read(changed.name()).lineTotal()).as("바꾼 상품의 행 합계").isEqualByComparingTo(expectedLine);
-            assertThat(cart.total()).as("총액").isEqualByComparingTo(expectedTotal);
+            assertThat(cart.total()).as("총액(표시된 친환경 할인 반영)")
+                    .isEqualByComparingTo(expectedTotal.subtract(cart.ecoDiscount().orElse(BigDecimal.ZERO)));
         });
     }
 
@@ -77,8 +83,9 @@ class CartTest extends UiTestBase {
         cart.delete(first.name());
 
         expect(cart.rows()).hasCount(1);
-        eventually(() -> assertThat(cart.total()).as("남은 상품만의 총액")
-                .isEqualByComparingTo(Money.times(second.unitPrice(), second.quantity())));
+        BigDecimal remaining = Money.times(second.unitPrice(), second.quantity());
+        eventually(() -> assertThat(cart.total()).as("남은 상품만의 총액(표시된 친환경 할인 반영)")
+                .isEqualByComparingTo(remaining.subtract(cart.ecoDiscount().orElse(BigDecimal.ZERO))));
 
         cart.delete(second.name());
 

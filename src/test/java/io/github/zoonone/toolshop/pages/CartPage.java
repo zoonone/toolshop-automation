@@ -80,6 +80,11 @@ public class CartPage extends BasePage {
         return optionalMoney("cart-discount");
     }
 
+    /** 명세에 없는 친환경 할인 행(Q6). 표시될 때만 값이 있다. */
+    public Optional<BigDecimal> ecoDiscount() {
+        return optionalMoney("cart-eco-discount");
+    }
+
     private Optional<BigDecimal> optionalMoney(String testId) {
         Locator cell = byTest(testId);
         return cell.count() == 0 ? Optional.empty() : Optional.of(Money.parse(cell.innerText()));

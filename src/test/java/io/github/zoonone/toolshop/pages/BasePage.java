@@ -48,8 +48,8 @@ public abstract class BasePage {
         return byTest("cart-quantity");
     }
 
-    /** 로그인 상태에서만 보이는 사용자 메뉴 */
+    /** 로그인 상태에서만 보이는 사용자 메뉴 (버전에 따라 nav-menu / nav-user-menu) */
     public Locator userMenu() {
-        return byTest("nav-menu");
+        return byAnyTest("nav-menu", "nav-user-menu");
     }
 }

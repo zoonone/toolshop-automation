@@ -19,7 +19,7 @@ class ProductDetailTest extends UiTestBase {
     @DisplayName("UI-04 수량은 1에서 시작하고, 1에서 −를 눌러도 1이며, +를 누르면 2가 된다")
     void quantityBoundaries() {
         ProductListPage list = new ProductListPage(page).open();
-        ProductDetailPage product = list.openProduct(list.plainCards().first());
+        ProductDetailPage product = list.openProduct(list.purchasableCards().first());
 
         expect(product.quantityInput()).hasValue("1");
         product.decrease();
@@ -32,7 +32,7 @@ class ProductDetailTest extends UiTestBase {
     @DisplayName("UI-05 수량 3으로 담으면 성공 알림이 뜨고 장바구니 배지가 3이 된다")
     void addToCartShowsMessageAndBadge() {
         ProductListPage list = new ProductListPage(page).open();
-        ProductDetailPage product = list.openProduct(list.plainCards().first());
+        ProductDetailPage product = list.openProduct(list.purchasableCards().first());
 
         product.increase();
         product.increase();

@@ -37,11 +37,14 @@ public class ProductListPage extends BasePage {
         return page.locator("a.card");
     }
 
-    /** 품절·친환경 표시가 없는 일반 상품 카드 (금액 검증용) */
-    public Locator plainCards() {
-        return cards()
-                .filter(new Locator.FilterOptions().setHasNot(byTest("out-of-stock")))
-                .filter(new Locator.FilterOptions().setHasNot(byTest("eco-badge")));
+    /**
+     * 담을 수 있는 상품 카드. 친환경 할인(Q6)이 금액 검증에 끼어들지 않게 친환경 표시가 없는 카드를 우선 쓰고,
+     * 그런 카드가 2개 미만이면(예: 모든 카드에 친환경 표시가 붙는 빌드) 재고 있는 카드 전체를 쓴다.
+     */
+    public Locator purchasableCards() {
+        Locator inStock = cards().filter(new Locator.FilterOptions().setHasNot(byTest("out-of-stock")));
+        Locator nonEco = inStock.filter(new Locator.FilterOptions().setHasNot(byTest("eco-badge")));
+        return nonEco.count() >= 2 ? nonEco : inStock;
     }
 
     public Locator outOfStockCards() {
